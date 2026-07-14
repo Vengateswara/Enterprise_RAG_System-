@@ -1,6 +1,7 @@
 # app/services/text_splitter_service.py
 from typing import List
 import os
+import uuid
 
 # Try different import paths
 try:
@@ -33,9 +34,19 @@ except ImportError:
                 for doc in documents:
                     chunks = self.split_text(doc.page_content)
                     for i, chunk in enumerate(chunks):
-                        metadata = doc.metadata.copy()
+                        metadata = doc.metadata.copy() if hasattr(doc, 'metadata') else {}
                         metadata['chunk_index'] = i
                         metadata['total_chunks'] = len(chunks)
+                        metadata['chunk_id'] = f"chunk_{i}"
+                        
+                        # Ensure source is set
+                        if 'source' not in metadata or not metadata['source']:
+                            metadata['source'] = doc.metadata.get('source', 'Unknown')
+                        
+                        # Ensure document_id is set
+                        if 'document_id' not in metadata:
+                            metadata['document_id'] = doc.metadata.get('document_id', str(uuid.uuid4()))
+                        
                         all_chunks.append(Document(page_content=chunk, metadata=metadata))
                 return all_chunks
 
@@ -71,14 +82,36 @@ class TextSplitterService:
             logger.info("✅ Using fallback TextSplitterService")
     
     def split_documents(self, documents: List) -> List:
-        """Split documents into chunks."""
+        """Split documents into chunks with preserved metadata."""
         if not documents:
             return []
         
         try:
             chunks = self.splitter.split_documents(documents)
-            logger.info(f"✅ Split into {len(chunks)} chunks")
+            
+            # Enhance metadata for each chunk
+            for i, chunk in enumerate(chunks):
+                # Preserve original metadata from the first document
+                if documents and hasattr(documents[0], 'metadata'):
+                    original_metadata = documents[0].metadata.copy()
+                    chunk.metadata.update(original_metadata)
+                
+                # Add chunk-specific metadata
+                chunk.metadata['chunk_index'] = i
+                chunk.metadata['total_chunks'] = len(chunks)
+                chunk.metadata['chunk_id'] = f"chunk_{i}"
+                
+                # Ensure source is set
+                if 'source' not in chunk.metadata or not chunk.metadata['source']:
+                    chunk.metadata['source'] = documents[0].metadata.get('source', 'Unknown') if documents else 'Unknown'
+                
+                # Ensure document_id is set
+                if 'document_id' not in chunk.metadata:
+                    chunk.metadata['document_id'] = documents[0].metadata.get('document_id', str(uuid.uuid4())) if documents else str(uuid.uuid4())
+            
+            logger.info(f"✅ Split into {len(chunks)} chunks with metadata")
             return chunks
+            
         except Exception as e:
             logger.error(f"❌ Error splitting documents: {e}")
             # Fallback: return documents as-is

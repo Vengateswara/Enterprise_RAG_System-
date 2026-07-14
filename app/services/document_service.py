@@ -1,6 +1,7 @@
 # app/services/document_service.py
 from pathlib import Path
 from typing import List
+import uuid
 
 try:
     from langchain_community.document_loaders import TextLoader
@@ -35,12 +36,22 @@ class DocumentLoaderService:
         logger.info("✅ DocumentLoaderService initialized")
     
     def load_document(self, file_path: Path) -> List:
-        """Load a document from file path."""
+        """Load a document from file path with enhanced metadata."""
         try:
             loader = self.loader(str(file_path), encoding='utf-8')
             docs = loader.load()
+            
+            # Add enhanced metadata to each document
+            for doc in docs:
+                doc.metadata['source'] = file_path.name
+                doc.metadata['file_path'] = str(file_path)
+                doc.metadata['file_type'] = file_path.suffix[1:] if file_path.suffix else 'txt'
+                doc.metadata['document_id'] = str(uuid.uuid4())
+                doc.metadata['document_name'] = file_path.name
+            
             logger.info(f"✅ Loaded {len(docs)} documents from {file_path.name}")
             return docs
+            
         except Exception as e:
             logger.error(f"❌ Error loading document: {e}")
             # Fallback: read file directly
@@ -48,7 +59,17 @@ class DocumentLoaderService:
                 from langchain.schema import Document
                 with open(file_path, 'r', encoding='utf-8') as f:
                     content = f.read()
-                doc = Document(page_content=content, metadata={"source": file_path.name})
+                
+                doc = Document(
+                    page_content=content,
+                    metadata={
+                        "source": file_path.name,
+                        "file_path": str(file_path),
+                        "file_type": file_path.suffix[1:] if file_path.suffix else 'txt',
+                        "document_id": str(uuid.uuid4()),
+                        "document_name": file_path.name
+                    }
+                )
                 logger.info(f"✅ Loaded document directly from {file_path.name}")
                 return [doc]
             except Exception as e2:

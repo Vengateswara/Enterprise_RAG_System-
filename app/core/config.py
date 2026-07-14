@@ -4,10 +4,20 @@ from typing import Optional, List
 from pydantic_settings import BaseSettings
 from pydantic import Field
 from dotenv import load_dotenv
+from pathlib import Path
 
-load_dotenv()
+# Force load .env from the correct path
+env_path = Path(__file__).parent.parent / ".env"
+load_dotenv(env_path, override=True)
+
+# Also try current directory
+load_dotenv(override=True)
+
+# Debug: Print the key (remove after testing)
+print(f"🔑 API Key loaded: {bool(os.getenv('OPENAI_API_KEY'))}")
 
 class Settings(BaseSettings):
+    # ... rest of your code stays the same
     """Application configuration settings."""
     
     # API Keys
